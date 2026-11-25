@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+.ipynb_checkpoints/
+# outputs written by the scripts
+*.html
+/0*/*.png
+/1*/*.png
+/2[0-3]*/*.png
+nba.csv
+.env

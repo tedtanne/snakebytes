@@ -1,0 +1,18 @@
+# Everything needed to run every SnakeByte except 22 (MegaParse needs API keys).
+# Tested with the versions listed in RESULTS.md.
+numpy
+scipy
+pandas
+matplotlib
+scikit-learn
+sympy
+networkx
+bokeh
+deap
+dabl
+openmdao
+pymc
+torch
+pyastgrep
+pytest
+# pyforest: pip install --no-build-isolation pyforest   (see 01-pyforest/README.md)

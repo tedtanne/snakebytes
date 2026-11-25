@@ -1,0 +1,4 @@
+megaparse
+tiktoken
+sentence-transformers
+langchain-openai
