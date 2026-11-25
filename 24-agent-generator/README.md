@@ -17,3 +17,10 @@ with a 2026 coat of paint.
 
 Figures from the published run: `sb24_bench.png`, `sb24_convergence.png`,
 `sb24_detections.png`, `sb24_grid.png`.
+
+## License and the patent
+
+This folder is under the MIT License (see `LICENSE` here); the rest of the
+repo is Apache 2.0. US 8,412,646 is owned by its assignee. This code is an
+educational reimplementation of the published claims, and its license grants
+no rights under that patent.

@@ -54,3 +54,7 @@ The code is mine as published, with the smallest fixes needed to run on current 
 - **2**, **3** and **11** had curly quotes and other blog-editor damage, now straight Python.
 - **7** and **8** use the GeeksforGeeks `nba.csv`, which is not redistributed here; a two-row stand-in from the post's own output lets them run.
 - **22** needs an OpenAI key and your own documents, so it is not run automatically.
+
+## License
+
+Apache 2.0 (see `LICENSE` and `NOTICE`), except `24-agent-generator/`, which is MIT. That folder reimplements US 8,412,646, a patent owned by its assignee; neither license grants rights under it.
