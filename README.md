@@ -56,6 +56,7 @@ The code is mine as published, with the smallest fixes needed to run on current 
 - **2**, **3** and **11** had curly quotes and other blog-editor damage, now straight Python.
 - **7** and **8** use the GeeksforGeeks `nba.csv`, which is not redistributed here; a two-row stand-in from the post's own output lets them run.
 - **22** needs an OpenAI key and your own documents, so it is not run automatically.
+- **24** runs offline as is. Its one LLM piece, `llm_generate.py`, calls Claude through the Anthropic SDK and needs an Anthropic API key: insert it at the top of that file. It is not run automatically.
 
 ## License
 

@@ -214,3 +214,18 @@ def test_2026_search_is_reproducible(judge):
     r1 = ag.generate_2026(SPEC, judge, seed=5, term=t)
     r2 = ag.generate_2026(SPEC, judge, seed=5, term=t)
     assert r1.best == r2.best and r1.best_score == r2.best_score
+
+
+def test_llm_schema_round_trips_a_real_agent():
+    """The JSON shape Claude answers in (llm_generate.py) holds exactly the agents the grid can."""
+    cm = ag.canonical_model(SPEC); a = some_agent()
+    gene = lambda g: {"row": g[0], "variant": g[1]}
+    obj = {"harvest": gene(a.harvest), "pre": [gene(g) for g in a.pre], "window": gene(a.window),
+           "branches": [[gene(g) for g in b] for b in a.branches],
+           "select": [gene(g) for g in a.select], "scale": [gene(g) for g in a.scale],
+           "learner": gene(a.learner), "post": [gene(g) for g in a.post]}
+    sch = ag.agent_schema(cm.allowed)
+    assert set(obj) == set(sch["required"])
+    assert a.learner[0] in sch["properties"]["learner"]["properties"]["row"]["enum"]
+    assert "kmeans" not in sch["properties"]["learner"]["properties"]["row"]["enum"]   # pruned rows stay out
+    assert ag._agent_from_obj(obj) == a

@@ -51,10 +51,12 @@ RUNS = [
     ("21-token-arms-race", "moe.py", None, {}, ""),
     ("21-token-arms-race", "sliding_window_recurrence.py", None, {}, ""),
     ("23-maynard-cross-learning", "mcl.py", None, {}, ""),
+    ("24-agent-generator", "agentgen.py", None, {}, ""),
     ("24-agent-generator", "-m pytest -q test_claims.py -p no:warnings", None, {}, "the claim tests"),
 ]
 NOT_RUN = {
     "22-megaparse": "needs an OpenAI API key and your own PDF/PPTX files",
+    "24-agent-generator/llm_generate.py": "needs an Anthropic API key (insert it at the top of the file)",
 }
 
 

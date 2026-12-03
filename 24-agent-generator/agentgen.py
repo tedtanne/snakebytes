@@ -708,11 +708,14 @@ class Run:
     cell_visits: dict = field(default_factory=dict)
 
 def generate(spec, judge, term=Termination(), pop=24, elites=4, budget=None,
-             seed=0, efficiency=0.004, log=None) -> Run:
-    """The 2008 loop, as claimed: seed, evaluate, retain, mutate, terminate."""
+             seed=0, efficiency=0.004, log=None, mutator=None) -> Run:
+    """The 2008 loop, as claimed: seed, evaluate, retain, mutate, terminate.
+    `mutator(parent, rng, allowed, run)` replaces the grid mutation if given
+    (see claude_mutator below); the default is the plain grid move."""
     rng = random.Random(seed)
     cm = canonical_model(spec)
     run = Run(None, -1, None, "")
+    propose = (lambda p: mutator(p, rng, cm.allowed, run)) if mutator else (lambda p: mutate(p, rng, cm.allowed))
     def score(a):
         if a not in run.evaluated:
             run.evaluated[a] = judge(a); run.evals += getattr(judge, "units", 1)
@@ -746,7 +749,7 @@ def generate(spec, judge, term=Termination(), pop=24, elites=4, budget=None,
         tries = 0
         while len(nxt) < pop:
             parent = rng.choice(ranked[: pop // 2])
-            child = mutate(parent, rng, cm.allowed)
+            child = propose(parent)
             tries += 1
             fresh = child not in run.evaluated or tries > 50 * pop   # prefer unseen agents
             if child not in nxt and fresh:
@@ -959,13 +962,112 @@ def translate(a: Agent, fn="build_agent") -> str:
     return "\n".join(out)
 
 
-def llm_propose(a: Agent, allowed, history, client, model="claude-opus-5-5"):
-    """Optional: a language model as the mutation operator. Not exercised in the
-    published runs. The grid bounds it and valid() gates it."""
-    grid = {n: [repr(v) for v in ROW[n].variants] for n in allowed}
-    msg = client.messages.create(model=model, max_tokens=600, messages=[{"role": "user", "content":
-        "You mutate signal-processing agents on a grid of transforms (rows) and variants (columns). "
-        f"Grid: {json.dumps(grid)}. Current agent JSON: {to_json(a)}. Recent history: {history[-5:]}. "
-        "Return ONE modified agent as JSON with the same keys and [row, variant_index] genes. JSON only."}])
-    b = from_json(msg.content[0].text)
-    return b if valid(b, allowed) else a
+# ============================================================================
+# 11. A language model as the mutation operator (2026)
+#     Claude proposes the next agent; the grid bounds it, valid() gates it,
+#     and the same judge scores it. Needs the `anthropic` package and an API
+#     key; llm_generate.py runs it. Nothing else in this file needs a network.
+# ============================================================================
+
+def _gene_schema(rows):
+    return {"type": "object", "additionalProperties": False, "required": ["row", "variant"],
+            "properties": {"row": {"type": "string", "enum": sorted(rows)},
+                           "variant": {"type": "integer"}}}
+
+def agent_schema(allowed):
+    """JSON schema for one agent, rows restricted to the allowed grid rows."""
+    g = lambda stage: _gene_schema([n for n in allowed if ROW[n].stage == stage] or ["harvest"])
+    arr = lambda item: {"type": "array", "items": item}
+    branch_gene = _gene_schema([n for n in allowed if ROW[n].stage in ("filter", "feature")])
+    return {"type": "object", "additionalProperties": False,
+            "required": ["harvest", "pre", "window", "branches", "select", "scale", "learner", "post"],
+            "properties": {"harvest": g("harvest"), "pre": arr(g("pre")), "window": g("window"),
+                           "branches": arr(arr(branch_gene)), "select": arr(g("select")),
+                           "scale": arr(g("scale")), "learner": g("learner"), "post": arr(g("post"))}}
+
+def _agent_from_obj(d) -> Agent:
+    t = lambda x: (x["row"], int(x["variant"]))
+    return Agent(t(d["harvest"]), tuple(map(t, d["pre"])), t(d["window"]),
+                 tuple(tuple(map(t, b)) for b in d["branches"]), tuple(map(t, d["select"])),
+                 tuple(map(t, d["scale"])), t(d["learner"]), tuple(map(t, d["post"])))
+
+LLM_SYSTEM = """You mutate signal-processing agents for a burst detector. An agent is a data-flow graph:
+harvest -> pre steps -> window -> 1 to 4 parallel branches (0-2 filters then exactly one feature, last)
+-> optional select_k -> optional scale -> one learner -> optional refractory post step.
+Every gene is a grid cell: a row (a transform) and a variant index into that row's column list.
+At most one select, one scale, one post; no repeated pre rows; no duplicate branches;
+select_k may not keep more features than there are branches.
+Fitness is F1 against known burst onsets minus a small cost penalty for every transform.
+Propose ONE agent you expect to score higher than the parent. Change one to three things."""
+
+def llm_propose(a: Agent, allowed, run=None, client=None, model="claude-opus-5-5", effort="low"):
+    """Ask Claude for one modified agent. Returns the proposal, or None if it
+    refused, ran out of tokens, or proposed something valid() rejects."""
+    grid = {n: {"stage": ROW[n].stage, "variants": [repr(v) for v in ROW[n].variants]} for n in allowed}
+    seen = sorted(run.evaluated.items(), key=lambda kv: -kv[1])[:8] if run else []
+    leaderboard = "\n".join(f"{s:.3f}  {x.describe()}" for x, s in seen) or "(none yet)"
+    prompt = (f"Grid (row -> stage, variants by index):\n{json.dumps(grid)}\n\n"
+              f"Best agents scored so far (F1, agent):\n{leaderboard}\n\n"
+              f"Parent agent: {a.describe()}\nParent as genes: {to_json(a)}\n\n"
+              "Return the modified agent.")
+    msg = client.messages.create(
+        model=model, max_tokens=16000, system=LLM_SYSTEM,
+        output_config={"effort": effort,
+                       "format": {"type": "json_schema", "schema": agent_schema(allowed)}},
+        messages=[{"role": "user", "content": prompt}])
+    if msg.stop_reason in ("refusal", "max_tokens"):
+        return None
+    text = next((b.text for b in msg.content if b.type == "text"), None)
+    try:
+        b = _agent_from_obj(json.loads(text))
+    except (TypeError, ValueError, KeyError, IndexError):
+        return None
+    if any(not 0 <= v < len(ROW[n].variants) for n, v in b.genes() if n in ROW):
+        return None
+    return b if valid(b, allowed) else None
+
+def claude_mutator(client, model="claude-opus-5-5", rate=0.5, effort="low", stats=None):
+    """A mutator for generate(): with probability `rate` Claude proposes the
+    child, otherwise (or when Claude's proposal is invalid or unchanged) the
+    plain grid move does. `stats` counts what happened."""
+    stats = stats if stats is not None else {}
+    for k in ("llm_calls", "llm_accepted", "llm_rejected", "grid"):
+        stats.setdefault(k, 0)
+    def mutator(parent, rng, allowed, run):
+        if rng.random() < rate:
+            stats["llm_calls"] += 1
+            b = llm_propose(parent, allowed, run, client, model, effort)
+            if b is not None and b != parent:
+                stats["llm_accepted"] += 1
+                return b
+            stats["llm_rejected"] += 1
+        stats["grid"] += 1
+        return mutate(parent, rng, allowed)
+    return mutator
+
+
+# ============================================================================
+# 12. Run it: python agentgen.py  (offline, a few seconds)
+# ============================================================================
+
+if __name__ == "__main__":
+    SPEC = {"task": "detect burst events in a noisy sensor stream with drift using labeled history"}
+    TRAIN_END = 4000
+    cm = canonical_model(SPEC)
+    print("canonical model seeds:", cm.task_concepts)
+    print("pruned by the ontology:", [r.name for r in ROWS if r.name not in cm.allowed])
+    judge = KnownAnswerJudge([read_uri(f"synthetic://sensor?seed={s}&n=8000") for s in (7, 8, 9)],
+                             Split(TRAIN_END))
+    held_out = [read_uri(f"synthetic://sensor?seed={s}&n=8000") for s in (101, 102, 103)]
+    def heldout_f1(a):
+        return float(np.mean([f1(run_agent(a, FeatureCache(st), Split(TRAIN_END)),
+                                 st.onsets[st.onsets >= TRAIN_END]) for st in held_out]))
+    term = Termination(fitness_threshold=1.01, patience=10**6, max_iterations=400)
+    for name, fn in (("2008", generate), ("2026", generate_2026)):
+        t = time.time()
+        r = fn(SPEC, judge, seed=1, budget=300, term=term)
+        print(f"\n{name} search: fitness {r.best_score:.3f}  held-out F1 {heldout_f1(r.best):.3f}  "
+              f"{len(r.evaluated)} agents  {time.time() - t:.0f}s  ({r.reason})")
+        print("  ", r.best.describe())
+    print("\ntranslated to Python:\n")
+    print(translate(r.best))

@@ -2,3 +2,5 @@ numpy
 scikit-learn
 matplotlib
 pytest
+anthropic>=2.16   # only for llm_generate.py
+brotlicffi>=1.2   # older versions break the anthropic SDK's HTTP layer

@@ -15,4 +15,6 @@ pymc
 torch
 pyastgrep
 pytest
+anthropic>=2.16   # 24-agent-generator/llm_generate.py only (needs an API key)
+brotlicffi>=1.2
 # pyforest: pip install --no-build-isolation pyforest   (see 01-pyforest/README.md)
