@@ -1,6 +1,6 @@
 # SnakeBytes
 
-<p align="center"><img src="assets/snakebytes-banner.svg" alt="SnakeBytes: code, ideas, experiments and blogs from Ted Tanner" width="100%"></p>
+<p align="center"><img src="assets/snakebytes-banner.svg?v=3" alt="SnakeBytes: code, ideas, experiments and blogs from Ted Tanner" width="100%"></p>
 
 Every SnakeByte from [tedtanner.org](https://www.tedtanner.org), in order: small posts about Python, math and whatever i happened to be chewing on, each with code you can run. One folder per post. Each folder has the code as a runnable script, a README with a link back to the post and a list of anything changed to make it run in 2026, and `published.md` with every code block exactly as it appeared on the blog.
 

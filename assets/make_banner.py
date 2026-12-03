@@ -76,11 +76,20 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{
   .scan {{ animation: scan 3.8s linear infinite; mix-blend-mode: screen; }}
   @keyframes scan {{ from {{ transform: translateY(0) }} to {{ transform: translateY(118px) }} }}
   .eye {{ animation: eye 8s ease-in-out infinite; opacity: 0; }}
+  .halo {{ animation-name: halo; }}
   @keyframes eye {{
     0%   {{ opacity: 0;   fill: #39ff14 }}
     10%  {{ opacity: 1;   fill: #39ff14 }}
     35%  {{ opacity: 1;   fill: #e27dff }}
     60%  {{ opacity: 1;   fill: #39ff14 }}
+    80%  {{ opacity: 0;   fill: #39ff14 }}
+    100% {{ opacity: 0;   fill: #39ff14 }}
+  }}
+  @keyframes halo {{
+    0%   {{ opacity: 0;   fill: #39ff14 }}
+    10%  {{ opacity: .75; fill: #39ff14 }}
+    35%  {{ opacity: .85; fill: #e27dff }}
+    60%  {{ opacity: .75; fill: #39ff14 }}
     80%  {{ opacity: 0;   fill: #39ff14 }}
     100% {{ opacity: 0;   fill: #39ff14 }}
   }}
@@ -111,7 +120,7 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{
     <stop offset=".5" stop-color="#e7c9ff" stop-opacity=".35"/>
     <stop offset="1" stop-color="#c88cff" stop-opacity="0"/>
   </linearGradient>
-  <filter id="eyeBlur" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>
+  <filter id="eyeBlur" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="8"/></filter>
   <filter id="eyeSoft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="1.2"/></filter>
   <clipPath id="screen"><rect x="612" y="452" width="226" height="128" rx="4"/></clipPath>
 </defs>
@@ -123,10 +132,10 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{
 <ellipse class="glow" cx="725" cy="500" rx="250" ry="230" fill="url(#snakeGlow)"/>
 <!-- the snake's eyes: green, to purple, back to green, then fade -->
 <g>
-  <ellipse class="eye" cx="700.5" cy="321" rx="12" ry="9" filter="url(#eyeBlur)"/>
-  <ellipse class="eye" cx="700.5" cy="321" rx="6" ry="4.5" filter="url(#eyeSoft)"/>
-  <ellipse class="eye" cx="665.5" cy="327.5" rx="7" ry="6" filter="url(#eyeBlur)" style="animation-delay:.15s"/>
-  <ellipse class="eye" cx="665.5" cy="327.5" rx="3.8" ry="3.2" filter="url(#eyeSoft)" style="animation-delay:.15s"/>
+  <ellipse class="eye halo" cx="700.5" cy="321" rx="26" ry="19" filter="url(#eyeBlur)"/>
+  <ellipse class="eye" cx="700.5" cy="321" rx="9" ry="6.5" filter="url(#eyeSoft)"/>
+  <ellipse class="eye halo" cx="665.5" cy="327.5" rx="15" ry="12" filter="url(#eyeBlur)" style="animation-delay:.15s"/>
+  <ellipse class="eye" cx="665.5" cy="327.5" rx="5.5" ry="4.5" filter="url(#eyeSoft)" style="animation-delay:.15s"/>
 </g>
 <!-- the GitHub lamp above the laptop -->
 <circle class="lamp" cx="718" cy="418" r="62" fill="url(#lampGlow)"/>
